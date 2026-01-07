@@ -133,20 +133,128 @@ export default class Quiz {
     return this.currentQuestionIndex < this.questions.length;
   }
 
+  isComplete() {
+    return this.currentQuestionIndex >= this.questions.length;
+  }
+
   getScorePercentage() {
     return Math.round((this.score / this.numberOfQuestions) * 100);
   }
 
+  saveHighScore() {
+    const highScores = this.getHighScores();
+
+    const newScore = {
+      name: this.playerName,
+      score: this.score,
+      total: this.numberOfQuestions,
+      percentage: this.getScorePercentage(),
+      difficulty: this.difficulty,
+      category: this.category,
+      date: new Date().toISOString(),
+    };
+
+    highScores.push(newScore);
+
+    highScores.sort((a, b) => b.percentage - a.percentage);
+
+    if (highScores.length > 10) {
+      highScores.length = 10;
+    }
+
+    localStorage.setItem("quizHighScores", JSON.stringify(highScores));
+  }
+
+  getHighScores() {
+    try {
+      const scores = localStorage.getItem("quizHighScores");
+      return scores ? JSON.parse(scores) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  isHighScore() {
+    const currentPercentage = this.getScorePercentage();
+    const highScores = this.getHighScores();
+
+    if (highScores.length < 10) {
+      return true;
+    }
+
+    const lowestScore = highScores[highScores.length - 1];
+    return currentPercentage > lowestScore.percentage;
+  }
+
   endQuiz() {
     const percent = this.getScorePercentage();
+    const isHighScore = this.isHighScore();
+
+    if (isHighScore) {
+      this.saveHighScore();
+    }
+
+    const highScores = this.getHighScores();
+
+    let leaderboardHTML = "";
+
+    if (highScores.length === 0) {
+      leaderboardHTML = `
+        <li class="leaderboard-item">
+          <span class="leaderboard-rank">#1</span>
+          <span class="leaderboard-name">No scores yet</span>
+          <span class="leaderboard-score">--%</span>
+        </li>
+      `;
+    } else {
+      highScores.forEach((score, index) => {
+        let medalClass = "";
+        if (index === 0) medalClass = "gold";
+        else if (index === 1) medalClass = "silver";
+        else if (index === 2) medalClass = "bronze";
+
+        leaderboardHTML += `
+          <li class="leaderboard-item ${medalClass}">
+            <span class="leaderboard-rank">#${index + 1}</span>
+            <span class="leaderboard-name">${score.name}</span>
+            <span class="leaderboard-score">${score.percentage}%</span>
+          </li>
+        `;
+      });
+    }
+
     return `
       <div class="game-card results-card">
-        <h2>Quiz Complete!</h2>
-        <p class="results-score-display">${this.score}/${this.numberOfQuestions}</p>
+        <h2 class="results-title">Quiz Complete!</h2>
+        <p class="results-score-display">${this.score}/${
+      this.numberOfQuestions
+    }</p>
         <p class="results-percentage">${percent}% Accuracy</p>
-        <button class="btn-restart">
-          <i class="fa-solid fa-rotate-right"></i> Play Again
-        </button>
+
+        ${
+          isHighScore
+            ? `
+          <div class="new-record-badge">
+            <i class="fa-solid fa-star"></i> New High Score!
+          </div>
+        `
+            : ""
+        }
+
+        <div class="leaderboard">
+          <h4 class="leaderboard-title">
+            <i class="fa-solid fa-trophy"></i> Leaderboard
+          </h4>
+          <ul class="leaderboard-list">
+            ${leaderboardHTML}
+          </ul>
+        </div>
+
+        <div class="action-buttons">
+          <button class="btn-restart">
+            <i class="fa-solid fa-rotate-right"></i> Play Again
+          </button>
+        </div>
       </div>
     `;
   }

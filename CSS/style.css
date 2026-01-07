@@ -683,6 +683,7 @@ body::after {
   align-items: center;
   gap: 15px;
   margin-bottom: 25px;
+  margin-top: 25px;
   flex-wrap: wrap;
 }
 

@@ -150,6 +150,8 @@ export default class Question {
 
     this.question = this.decodeHtml(this.questionData.question);
     this.correctAnswer = this.decodeHtml(this.questionData.correct_answer);
+    this.difficulty = this.quiz.difficulty;
+
     this.category = this.decodeHtml(this.questionData.category);
     this.wrongAnswers = this.questionData.incorrect_answers.map((a) =>
       this.decodeHtml(a)
@@ -158,7 +160,15 @@ export default class Question {
     this.allAnswers = this.shuffleAnswers();
     this.answered = false;
     this.timerInterval = null;
-    this.timeRemaining = 30;
+    this.timeRemaining = 15;
+    this.tickSound = new Audio("Sounds/Short-beep-noise.mp3");
+    this.tickSound.volume = 0.7;
+
+    this.correctSound = new Audio("Sounds/correct.mp3");
+    this.correctSound.volume = 0.7;
+
+    this.wrongSound = new Audio("Sounds/wrong.mp3");
+    this.wrongSound.volume = 0.7;
   }
 
   decodeHtml(html) {
@@ -180,11 +190,57 @@ export default class Question {
   }
 
   displayQuestion() {
+    // تحديد الأيقونة بناءً على مستوى الصعوبة
+    let difficultyIcon = "fa-face-smile"; // الافتراضي لـ easy
+    let difficultyClass = "easy"; // الافتراضي
+
+    switch (this.difficulty.toLowerCase()) {
+      case "medium":
+        difficultyIcon = "fa-face-meh";
+        difficultyClass = "medium";
+        break;
+      case "hard":
+        difficultyIcon = "fa-solid fa-skull";
+        difficultyClass = "hard";
+        break;
+      default: // easy
+        difficultyIcon = "fa-face-smile";
+        difficultyClass = "easy";
+    }
+
     this.container.innerHTML = `
       <div class="game-card question-card">
+
+      <div class="xp-bar-container">
+        <div class="xp-bar-header">
+          <span class="xp-label"><i class="fa-solid fa-bolt"></i> Progress</span>
+          <span class="xp-value">${this.index + 1}/${
+      this.quiz.numberOfQuestions
+    }</span>
+        </div>
         <div class="xp-bar">
           <div class="xp-bar-fill" style="width:${this.getProgress()}%"></div>
         </div>
+      </div>
+
+      <div class="stats-row ">
+        <div class="stat-badge category">
+          <i class="fa-solid fa-bookmark"></i>
+          <span>${this.category}</span>
+        </div>
+        <div class="stat-badge difficulty ${difficultyClass}">
+          <i class="fa-solid ${difficultyIcon}"></i>
+          <span>${this.difficulty}</span>
+        </div>
+        <div class="stat-badge timer">
+          <i class="fa-solid fa-stopwatch"></i>
+          <span class="timer-value">${this.timeRemaining}</span>s
+        </div>
+        <div class="stat-badge counter">
+          <i class="fa-solid fa-gamepad"></i>
+          <span>${this.index + 1}/${this.quiz.numberOfQuestions}</span>
+        </div>
+      </div>
 
         <h2 class="question-text">${this.question}</h2>
 
@@ -200,6 +256,20 @@ export default class Question {
             )
             .join("")}
         </div>
+
+      <p class="keyboard-hint">
+        <i class="fa-regular fa-keyboard"></i> Press 1-${
+          this.allAnswers.length
+        } to select
+      </p>
+
+        <div class="score-panel">
+          <div class="score-item">
+            <div class="score-item-label">Score</div>
+            <div class="score-item-value">${this.quiz.score}</div>
+          </div>
+        </div>
+
       </div>
     `;
 
@@ -227,8 +297,20 @@ export default class Question {
   }
 
   startTimer() {
+    const timerEl = this.container.querySelector(".timer-value");
+
+    timerEl.textContent = this.timeRemaining;
+
     this.timerInterval = setInterval(() => {
       this.timeRemaining--;
+      timerEl.textContent = this.timeRemaining;
+
+      if (this.timeRemaining <= 5) {
+        timerEl.parentElement.classList.add("warning");
+        this.tickSound.currentTime = 0;
+        this.tickSound.play();
+      }
+
       if (this.timeRemaining <= 0) {
         this.stopTimer();
         this.handleTimeUp();
@@ -259,9 +341,13 @@ export default class Question {
     if (selected.toLowerCase() === this.correctAnswer.toLowerCase()) {
       choice.classList.add("correct");
       this.quiz.incrementScore();
+      this.correctSound.currentTime = 0;
+      this.correctSound.play();
     } else {
       choice.classList.add("wrong");
       this.highlightCorrectAnswer();
+      this.wrongSound.currentTime = 0;
+      this.wrongSound.play();
     }
 
     this.buttons.forEach((btn) => {
@@ -282,6 +368,7 @@ export default class Question {
   getNextQuestion() {
     if (this.quiz.nextQuestion()) {
       new Question(this.quiz, this.container, this.onQuizEnd).displayQuestion();
+      endQuiz();
     } else {
       this.container.innerHTML = this.quiz.endQuiz();
       document
