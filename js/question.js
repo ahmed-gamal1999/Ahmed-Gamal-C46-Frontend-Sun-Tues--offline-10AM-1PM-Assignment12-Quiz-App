@@ -163,6 +163,8 @@ export default class Question {
     this.timeRemaining = 15;
     this.tickSound = new Audio("Sounds/Short-beep-noise.mp3");
     this.tickSound.volume = 0.7;
+    this.endSound = new Audio("Sounds/censor-beeeeep.mp3");
+    this.endSound.volume = 0.7;
 
     this.correctSound = new Audio("Sounds/correct.mp3");
     this.correctSound.volume = 0.7;
@@ -305,7 +307,7 @@ export default class Question {
       this.timeRemaining--;
       timerEl.textContent = this.timeRemaining;
 
-      if (this.timeRemaining <= 5) {
+      if (this.timeRemaining <= 5 && this.timeRemaining > 0) {
         timerEl.parentElement.classList.add("warning");
         this.tickSound.currentTime = 0;
         this.tickSound.play();
@@ -314,6 +316,8 @@ export default class Question {
       if (this.timeRemaining <= 0) {
         this.stopTimer();
         this.handleTimeUp();
+        this.endSound.currentTime = 0;
+        this.endSound.play();
       }
     }, 1000);
   }
